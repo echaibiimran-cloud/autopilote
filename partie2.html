@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Autopilote Python 2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: un centre d'essais de voitures autonomes pour lycéens : on explique, on code, on regarde rouler.
+   IDEA: la piste d'essai d'un constructeur : chaque niveau est un test d'homologation que la voiture doit passer avec ton code.
+   PICTURE: la piste vue du dessus, avec la voiture, ses rayons capteurs et le tableau de bord en direct.
+   COLOUR and TYPE: asphalte et herbe pour la piste, jaune essai #ffc43d et rouge stop pour l'action ; Sora, Inter, JetBrains Mono.
+   LAYOUT: bandeau et score, niveaux à gauche ; à droite l'explication, puis l'exercice : éditeur et piste côte à côte ; empilé sous 1100px. */
+:root{color-scheme:light dark;--bg:light-dark(#f2f3f1,#111315);--card:light-dark(#fff,#1a1d20);--ink:light-dark(#15181c,#eceef0);--mute:light-dark(#59616a,#9da6af);--line:light-dark(#d8dde1,#2c3238);--yel:#ffc43d;--red:#e5484d;--ok:light-dark(#11804f,#43d394);--ko:light-dark(#c8321c,#ff7a63);--blue:light-dark(#1d6fd1,#6aa9ff);--ed:#1c1f25}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,h4{font-family:Sora,Inter,sans-serif;line-height:1.1;margin:0;text-wrap:balance}
+button,input,textarea,select{font:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+code{font-family:"JetBrains Mono",monospace;font-size:.9em;background:light-dark(#eceff1,#262a2f);padding:1px 6px;border-radius:5px}
+pre.ex{margin:10px 0;background:var(--ed);color:#e6e9ee;border-radius:12px;padding:14px 16px;font:14.5px/1.6 "JetBrains Mono",monospace;overflow-x:auto}
+pre.ex .cm{color:#7f8a99}pre.ex .kw{color:#ff9a6b}pre.ex .st{color:#a8d8b0}pre.ex .nb{color:#f2c94c}
+header{background:#15181c;color:#fff;border-bottom:6px solid var(--yel);padding:18px max(3vw,14px)}
+.hw{max-width:1440px;margin:0 auto;display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-between;align-items:center}
+header h1{font-size:clamp(26px,3.2vw,40px)}
+header p{margin:4px 0 0;color:#c3cad2;max-width:62ch;font-size:15.5px}
+.hr{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.hr input{min-height:44px;border-radius:10px;border:1px solid #3b434c;background:#22272e;color:#fff;padding:0 12px;width:170px;font-size:16px}
+.score{background:var(--yel);color:#2a1f00;border-radius:12px;padding:6px 16px;text-align:right}
+.score b{display:block;font:800 26px/1.1 Sora,sans-serif}.score span{font-size:13px}
+.py{font-size:13px;color:#c3cad2;display:flex;align-items:center;gap:8px}
+.py i{width:10px;height:10px;border-radius:50%;background:#f2b705}.py.ready i{background:#43d394}.py.err i{background:#ff7a63}
+.wrap{max-width:1440px;margin:0 auto;display:grid;grid-template-columns:250px minmax(0,1fr);gap:20px;padding:20px max(3vw,14px) 50px;align-items:start}
+@media(max-width:940px){.wrap{grid-template-columns:minmax(0,1fr)}}
+nav{display:grid;gap:8px;position:sticky;top:12px}
+@media(max-width:940px){nav{position:static;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}}
+.lv{display:grid;grid-template-columns:34px minmax(0,1fr);gap:0 10px;align-items:center;text-align:left;border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:9px 11px}
+.lv b{grid-row:span 2;width:34px;height:34px;border-radius:9px;background:var(--bg);display:grid;place-items:center;font:700 14px "JetBrains Mono",monospace}
+.lv strong{font-size:14.5px;line-height:1.25}.lv small{font-size:12.5px;color:var(--mute)}
+.lv[aria-current=true]{border-color:var(--yel)}.lv.done b{background:var(--ok);color:#04261a}
+.lv:disabled{opacity:.5;cursor:not-allowed}
+.main{display:grid;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:clamp(16px,2.4vw,26px)}
+.kicker{font:600 13.5px "JetBrains Mono",monospace;color:light-dark(#9a6b00,#ffc43d)}
+.ttl{font-size:clamp(26px,3vw,38px);margin:4px 0 12px}
+.learn{max-width:80ch}
+.learn h3{font-size:20px;margin:18px 0 6px}
+.learn p{margin:8px 0}
+.learn ul{margin:6px 0;padding-left:22px}
+.real{margin-top:14px;padding:12px 14px;border-radius:12px;background:light-dark(#eef4ff,#152033);border:1px solid light-dark(#c4d8f5,#2a3e5c);font-size:15.5px}
+.real b{color:var(--blue)}
+.exhead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.exhead h2{font-size:24px}
+.goal{margin:8px 0 14px;padding:10px 14px;border-left:4px solid var(--yel);background:var(--bg);border-radius:0 10px 10px 0}
+.work{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:16px;align-items:start}
+@media(max-width:1100px){.work{grid-template-columns:minmax(0,1fr)}}
+.edwrap{border-radius:14px;overflow:hidden;background:var(--ed);border:1px solid #2c3139}
+.edbar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;background:#252932;color:#aeb7c2;font:13px "JetBrains Mono",monospace}
+.ed{display:grid;grid-template-columns:auto minmax(0,1fr);max-height:460px;overflow:auto}
+.gut{margin:0;padding:14px 8px 14px 12px;color:#5f6876;text-align:right;font:14.5px/1.6 "JetBrains Mono",monospace;user-select:none;white-space:pre}
+.ed textarea{border:0;outline:none;resize:none;background:transparent;color:#e6e9ee;caret-color:#ffc43d;padding:14px 14px 14px 6px;font:14.5px/1.6 "JetBrains Mono",monospace;white-space:pre;overflow-x:auto;overflow-y:hidden;tab-size:4;min-height:230px;width:100%}
+.b{min-height:44px;padding:0 16px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-weight:600}
+.b.go{background:var(--yel);border-color:var(--yel);color:#2a1f00}
+.b.dark{background:#2f3540;border-color:#2f3540;color:#e3e7ec;min-height:36px}
+.b:disabled{opacity:.5;cursor:wait}
+.btns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.track{border-radius:14px;overflow:hidden;background:#2f6b45;position:relative;aspect-ratio:1000/600}
+.track canvas{position:absolute;inset:0;width:100%;height:100%}
+.banner{position:absolute;left:12px;right:12px;top:12px;padding:10px 14px;border-radius:10px;font-weight:700;font-size:15px;background:rgba(15,17,20,.88);color:#fff}
+.banner:empty{display:none}
+.banner.ok{background:rgba(10,90,55,.92)}.banner.ko{background:rgba(160,35,25,.92)}
+.dash{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px}
+.dash div{background:var(--bg);border-radius:10px;padding:6px 10px}
+.dash span{display:block;font-size:12px;color:var(--mute)}
+.dash b{font:600 16px "JetBrains Mono",monospace;white-space:nowrap}
+.playrow{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
+.playrow input[type=range]{flex:1;accent-color:var(--yel);min-width:120px}
+.console{background:#14161a;color:#d8dde3;border-radius:12px;padding:12px 14px;font:14px/1.55 "JetBrains Mono",monospace;white-space:pre-wrap;word-break:break-word;min-height:70px;max-height:220px;overflow:auto;margin-top:12px}
+.console .err{color:#ff8f7a}.console .help{color:#f2c94c;font-family:Inter,sans-serif}.console .dim{color:#79828e}
+.hints{display:grid;gap:8px;margin-top:10px}
+.hints div{border:1px dashed var(--line);border-radius:10px;padding:9px 12px;background:var(--bg);font-size:15px}
+.hints b{color:light-dark(#9a6b00,#ffc43d)}
+.deb{border:2px solid var(--ok);border-radius:16px;padding:16px 18px;background:linear-gradient(180deg,light-dark(#eaf8f0,#13261d),transparent 70%)}
+.deb h3{font-size:20px;color:var(--ok);margin-bottom:6px}.deb p{margin:6px 0 0}
+.sensors svg{width:100%;max-width:520px;display:block;margin:10px 0}
+.cert{text-align:center;padding:30px 16px}.cert h2{font-size:clamp(30px,4vw,46px);margin:8px 0}
+.cert .c{border:3px double var(--yel);border-radius:18px;padding:20px;max-width:520px;margin:18px auto 0}
+.foot{text-align:center;color:var(--mute);font-size:14px;padding:0 16px 30px}
+.foot button{background:none;border:0;color:inherit;text-decoration:underline;min-height:44px}
+</style>
+</head>
+<body>
+<header><div class="hw">
+  <div><h1>Autopilote 2 : niveau expert</h1>
+  <p>Ta voiture sait conduire. Maintenant, elle doit devenir intelligente : se souvenir, compter, trouver son chemin, doubler, gagner une course. Tu as besoin de la partie 1 avant de commencer ici. <a href="index.html" style="color:#ffc43d">← Revenir à la partie 1</a></p></div>
+  <div class="hr"><input id="name" placeholder="Ton prénom" maxlength="24" aria-label="Ton prénom"><div class="score"><b id="score">0</b><span id="count">0 / 5 niveaux</span></div><span class="py" id="pystate"><i></i><span>Python se charge…</span></span></div>
+</div></header>
+<div class="wrap"><nav id="nav" aria-label="Niveaux"></nav><main class="main" id="main"></main></div>
+<div class="foot">Python tourne dans ton navigateur (connexion Internet nécessaire au chargement). <button id="reset">Effacer ma progression</button></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const PYO="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
+
+/* ======================================================================
+   LE SIMULATEUR (tourne dans un Web Worker avec Python)
+   ====================================================================== */
+const WSRC=`importScripts("${PYO}pyodide.js");
+let py;const ready=loadPyodide({indexURL:"${PYO}"}).then(p=>{py=p;postMessage({ready:true})}).catch(e=>postMessage({fatal:String(e)}));
+const DT=1/30,MAXV=200,ACC=260,DEC=650,TURN=2.6,RANGE=300;
+const ANG={devant:0,avant_gauche:-Math.PI/4,avant_droite:Math.PI/4,gauche:-Math.PI/2,droite:Math.PI/2};
+function geo(T){
+  const P=T.closed?[...T.pts,T.pts[0]]:T.pts,segs=[];let L=0;
+  for(let i=0;i<P.length-1;i++){const [ax,ay]=P[i],[bx,by]=P[i+1],l=Math.hypot(bx-ax,by-ay);segs.push({ax,ay,bx,by,l,s0:L});L+=l}
+  return {segs,L};
+}
+function proj(G,x,y){let best=1e9,s=0,side=1,sa=0;for(const g of G.segs){const dx=g.bx-g.ax,dy=g.by-g.ay;let t=((x-g.ax)*dx+(y-g.ay)*dy)/(g.l*g.l);t=Math.max(0,Math.min(1,t));const px=g.ax+dx*t,py=g.ay+dy*t,d=Math.hypot(x-px,y-py);if(d<best){best=d;s=g.s0+t*g.l;side=(dx*(y-py)-dy*(x-px))>=0?1:-1;sa=Math.atan2(dy,dx)}}return {d:best,s,side,sa}}
+function pointAt(G,s){for(const g of G.segs){if(s<=g.s0+g.l){const t=(s-g.s0)/g.l;return {x:g.ax+(g.bx-g.ax)*t,y:g.ay+(g.by-g.ay)*t,a:Math.atan2(g.by-g.ay,g.bx-g.ax)}}}const g=G.segs[G.segs.length-1];return {x:g.bx,y:g.by,a:Math.atan2(g.by-g.ay,g.bx-g.ax)}}
+const offP=(p,o)=>o?{x:p.x-Math.sin(p.a)*o,y:p.y+Math.cos(p.a)*o,a:p.a}:p;
+function leadS(T,t){if(!T.lead)return null;let s=T.lead.s0;const p=T.lead.plan;let tt=0;for(const [dur,v] of p){const k=Math.min(dur,Math.max(0,t-tt));s+=k*v;tt+=dur;if(t<tt)break}if(t>tt)s+=(t-tt)*p[p.length-1][1];return s}
+onmessage=async e=>{await ready;const {id,code,T}=e.data;const out=[];let lines=0;
+  py.setStdout({batched:s=>{lines++;if(out.length<200)out.push(s)}});py.setStderr({batched:s=>out.push(s)});
+  const ns=py.globals.get("dict")();
+  const fin=(o)=>{try{ns.destroy()}catch(_){};o.id=id;o.out=out;o.lines=lines;postMessage(o)};
+  try{py.runPython(code,{globals:ns})}catch(err){return fin({error:String(err.message||err)})}
+  const f=ns.get("conduire");
+  if(!f||typeof f!=="function"&&!(f&&f.call)){return fin({error:"NoFunc"})}
+  try{py.runPython('def _appel(d,ag,ad,g,dr,v,fe,li,po,an):\\n    return conduire({"devant":d,"avant_gauche":ag,"avant_droite":ad,"gauche":g,"droite":dr,"vitesse":v,"feu":fe,"ligne":li,"position":po,"angle":an})',{globals:ns})}catch(err){return fin({error:String(err.message||err)})}
+  const call=ns.get("_appel");
+  const G=geo(T),W2=T.w/2,EX=(T.paths||[]).map(p=>geo({pts:p}));
+  const st=offP(pointAt(G,T.start||20),T.startOff||0);
+  let car={x:st.x,y:st.y,a:st.a,v:0},t=0,prog=T.start||20,lastS=T.start||20,frames=[],outcome=null,stopT=0,farT=0,ranRed=false,sm=0,prevVol=null,cross=0,crossProg=0;
+  const obst=T.obstacles||[];
+  const onRoad=(x,y,lead)=>{if(proj(G,x,y).d>W2&&!EX.some(E=>proj(E,x,y).d<=W2))return false;for(const [ox,oy,r] of obst)if(Math.hypot(x-ox,y-oy)<r)return false;if(lead&&Math.hypot(x-lead.x,y-lead.y)<14)return false;return true};
+  const ray=(a,lead)=>{const c=Math.cos(a),s=Math.sin(a);let d=0;while(d<RANGE&&onRoad(car.x+c*d,car.y+s*d,lead))d+=3;return Math.min(d,RANGE)};
+  const maxT=T.maxT||30;
+  while(!outcome){
+    const ls=leadS(T,t);const lead=ls!==null&&ls<G.L-10?offP(pointAt(G,ls),T.lead.off||0):null;
+    const sens={};for(const k in ANG)sens[k]=Math.round(ray(car.a+ANG[k],lead));
+    const pj=proj(G,car.x,car.y);
+    let feu="aucun";
+    if(T.light){const red=t<T.light.red;const ahead=T.light.s-pj.s;if(ahead>0&&ahead<170)feu=red?"rouge":"vert"}
+    let ligne=false;if(T.closed&&T.lineS!==undefined){const dd=((pj.s-T.lineS)%G.L+G.L*1.5)%G.L-G.L/2;ligne=Math.abs(dd)<12}
+    let res,vit,vol;
+    try{let da=car.a-pj.sa;da=Math.atan2(Math.sin(da),Math.cos(da));res=call(sens.devant,sens.avant_gauche,sens.avant_droite,sens.gauche,sens.droite,Math.round(car.v),feu,ligne,Math.round(pj.side*pj.d),Math.round(da*180/Math.PI))}catch(err){return fin({error:String(err.message||err),frames})}
+    if(res&&res.toJs){const arr=res.toJs();res.destroy&&res.destroy();vit=arr[0];vol=arr[1];if(arr.length!==2)return fin({error:"BadReturn",frames})}else return fin({error:"BadReturn",frames});
+    if(typeof vit==="boolean")vit=+vit;if(typeof vol==="boolean")vol=+vol;
+    if(typeof vit!=="number"||typeof vol!=="number"||!isFinite(vit)||!isFinite(vol))return fin({error:"BadReturn",frames});
+    vit=Math.max(0,Math.min(1,vit));vol=Math.max(-1,Math.min(1,vol));if(prevVol!==null)sm+=Math.abs(vol-prevVol);prevVol=vol;
+    frames.push([car.x,car.y,car.a,car.v,sens.devant,sens.avant_gauche,sens.avant_droite,sens.gauche,sens.droite,vit,vol,feu,lead?lead.x:null,lead?lead.y:null,lead?lead.a:null,t,ligne]);
+    const target=vit*MAXV;car.v+=Math.max(-DEC*DT,Math.min(ACC*DT,target-car.v));
+    car.a+=vol*TURN*DT*Math.min(1,car.v/40);
+    car.x+=Math.cos(car.a)*car.v*DT;car.y+=Math.sin(car.a)*car.v*DT;t+=DT;
+    const np=proj(G,car.x,car.y);if(T.goal==="stopline"){const first=G.L-((T.start||20)-T.lineS);if(prog>=first+cross*G.L){cross++;crossProg=prog}}
+    if(T.light&&t-DT<T.light.red&&np.s+12>T.light.s&&lastS+12<=T.light.s)ranRed=true;let ds=np.s-lastS;if(T.closed){if(ds<-G.L/2)ds+=G.L;if(ds>G.L/2)ds-=G.L}prog+=ds;lastS=np.s;
+    const c=Math.cos(car.a),s=Math.sin(car.a);let crash=false;for(const [lx,ly] of [[12,7],[12,-7],[-12,7],[-12,-7]])if(!onRoad(car.x+lx*c-ly*s,car.y+lx*s+ly*c,lead)){crash=true;break}
+    if(ranRed)outcome={ok:false,msg:"Feu grillé ! Tu es passé au rouge.",key:"red"};
+    else if(crash)outcome={ok:false,msg:"Accident ! La voiture a touché un bord ou un obstacle.",key:"crash"};
+    else if(T.goal==="stop"){if(car.v<3){stopT+=DT;if(sens.devant>=T.stopMax){farT+=DT}else farT=0}else{stopT=0;farT=0}
+      if(stopT>1&&sens.devant<T.stopMax)outcome={ok:true,msg:"Arrêt parfait à "+sens.devant+" du mur !"};
+      else if(farT>2)outcome={ok:false,msg:"Arrêtée trop loin du mur ("+sens.devant+"). Approche-toi à moins de "+T.stopMax+".",key:"far"}}
+    else if(T.goal==="lap"){const n=T.laps||1;if(prog>=n*G.L+(T.start||20)){outcome=t<=T.limit?{ok:true,msg:(n>1?n+" tours bouclés en ":"Tour bouclé en ")+t.toFixed(1)+" s !"}:{ok:false,msg:(n>1?n+" tours bouclés en ":"Tour bouclé en ")+t.toFixed(1)+" s : il faut moins de "+T.limit+" s.",key:"slow"}}}
+    else if(T.goal==="zone"){if(Math.hypot(car.x-T.zone[0],car.y-T.zone[1])<T.zone[2])outcome={ok:true,msg:"Sortie du labyrinthe en "+t.toFixed(1)+" s !"}}
+    else if(T.goal==="stopline"){if(cross>T.n)outcome={ok:false,msg:"Tu as passé la ligne une fois de trop : la voiture ne s'est pas arrêtée après le tour "+T.n+".",key:"over"};
+      else if(car.v<3){stopT+=DT;if(stopT>1&&cross===T.n&&prog-crossProg<150)outcome={ok:true,msg:"Arrêt pile après "+T.n+" tours, à "+Math.round(prog-crossProg)+" de la ligne !"};else if(stopT>1.5&&cross===T.n)outcome={ok:false,msg:"Arrêtée trop loin après la ligne ("+Math.round(prog-crossProg)+"). Il faut moins de 150.",key:"far"};else if(stopT>2&&cross<T.n)outcome={ok:false,msg:"Arrêtée trop tôt : seulement "+cross+" passage(s) de ligne sur "+T.n+".",key:"early"}}else stopT=0}
+    else if(np.s>=G.L-25&&!T.closed&&T.goal!=="zone"){if(T.rightLane&&!(np.side>0&&np.d>10)){outcome={ok:false,msg:"Arrivée sur la voie de gauche : il fallait se rabattre à droite avant la ligne.",key:"lane"}}else if(T.smooth&&sm>T.smooth){outcome={ok:false,msg:"Arrivée, mais trop de coups de volant : score de secousses "+sm.toFixed(1)+", il faut moins de "+T.smooth+".",key:"jerk"}}else outcome=(T.limit&&t>T.limit)?{ok:false,msg:"Arrivée en "+t.toFixed(1)+" s : trop lent (limite "+T.limit+" s).",key:"slow"}:{ok:true,msg:"Arrivée en "+t.toFixed(1)+" s !"+(T.smooth?" Score de secousses : "+sm.toFixed(1)+".":"")}}
+    if(!outcome&&t>maxT)outcome={ok:false,msg:"Temps écoulé : la voiture n'est pas arrivée.",key:"time"};
+  }
+  frames.push([car.x,car.y,car.a,car.v,0,0,0,0,0,0,0,"aucun",null,null,null,t,false]);
+  fin({frames,outcome});
+};`;
+let worker=null,ready=false,pending=null,seq=0;
+function boot(){ready=false;setPy("Python se charge…","");
+  worker=new Worker(URL.createObjectURL(new Blob([WSRC],{type:"text/javascript"})));
+  worker.onmessage=e=>{const d=e.data;
+    if(d.ready){ready=true;setPy("Python prêt","ready");document.querySelectorAll("[data-needpy]").forEach(b=>b.disabled=false);return}
+    if(d.fatal){setPy("Python n'a pas pu se charger (connexion ?)","err");return}
+    if(pending&&d.id===pending.id){clearTimeout(pending.timer);const p=pending;pending=null;p.resolve(d)}};
+  worker.onerror=()=>setPy("Python n'a pas pu se charger (connexion ?)","err");}
+function setPy(t,c){const el=$("#pystate");el.className="py "+c;el.querySelector("span").textContent=t}
+function simulate(code,T){return new Promise(res=>{if(!ready){res({notready:true});return}const id=++seq;
+  const timer=setTimeout(()=>{worker.terminate();pending=null;res({timeout:true});boot()},8000);pending={id,resolve:res,timer};worker.postMessage({id,code,T})})}
+
+/* ======================================================================
+   LES NIVEAUX
+   ====================================================================== */
+const SENSORS=`<div class="sensors"><svg viewBox="0 0 520 250" role="img" aria-label="Les cinq capteurs de la voiture"><rect width="520" height="250" rx="14" fill="#2f6b45"/><rect x="20" y="40" width="480" height="170" fill="#3a3e45"/><g stroke="#4fd1ff" stroke-width="3"><line x1="200" y1="125" x2="440" y2="125"/><line x1="200" y1="125" x2="300" y2="50"/><line x1="200" y1="125" x2="300" y2="200"/><line x1="200" y1="125" x2="200" y2="45"/><line x1="200" y1="125" x2="200" y2="205"/></g><rect x="176" y="112" width="48" height="26" rx="6" fill="#ffc43d"/><rect x="208" y="116" width="10" height="18" rx="2" fill="#2a2f36"/><g font-family="JetBrains Mono,monospace" font-size="15" font-weight="600" fill="#fff"><text x="380" y="115">"devant"</text><text x="306" y="56">"avant_gauche"</text><text x="306" y="206">"avant_droite"</text><text x="40" y="66">"gauche"</text><text x="40" y="196">"droite"</text></g></svg></div>`;
+const LOOP=[[150,150],[850,150],[910,300],[850,450],[540,450],[450,340],[360,450],[150,450],[90,300]];
+const L=[
+{id:"douceur",t:"Conduire en douceur",pts:150,concept:"Corriger la position et l'orientation",
+ learn:`<p>Ta voiture de la partie 1 donnait des coups de volant secs : à gauche, à droite, à gauche… Pour les passagers, c'est le mal de mer assuré ! Dans cette partie, ta voiture reçoit une <strong>caméra de voie</strong> qui donne deux nouvelles mesures :</p>
+ <ul><li><code>capteurs["position"]</code> : la distance par rapport au milieu de la route. <code>0</code> = pile au milieu, positif = décalée à droite, négatif = décalée à gauche ;</li><li><code>capteurs["angle"]</code> : de combien de degrés la voiture est tournée par rapport à la route. <code>0</code> = parallèle à la route, positif = elle pointe vers la droite.</li></ul>
+ <p>Un bon conducteur corrige <strong>deux choses à la fois</strong> : sa position (revenir au milieu) <strong>et</strong> son orientation (ne pas pointer vers le bord). Si tu ne regardes que la position, tu zigzagues : quand tu reviens au milieu, tu pointes encore de travers, donc tu dépasses, puis tu corriges trop… comme à vélo quand on débute !</p>
+ <pre class="ex">volant = -capteurs[<span class="st">"position"</span>] / <span class="nb">50</span> - capteurs[<span class="st">"angle"</span>] / <span class="nb">30</span></pre>
+ <p>Le signe moins veut dire : décalé à droite, on tourne à gauche, et inversement.</p>
+ <p>Le simulateur mesure un <strong>score de secousses</strong> : la somme de tous les changements de volant. Plus il est bas, plus la conduite est douce.</p>`,
+ real:"Les régulateurs qui corrigent à la fois une erreur et sa vitesse de variation s'appellent des régulateurs PD (proportionnel-dérivé). On les trouve dans les drones, les robots, les pilotes automatiques d'avion et l'aide au maintien dans la voie des voitures.",
+ goal:"Arrive au bout de la route avec un score de secousses inférieur à 10.",
+ starter:'def conduire(capteurs):\n    # ancien pilote : très nerveux, il secoue les passagers\n    volant = (capteurs["droite"] - capteurs["gauche"]) / 30\n    return 0.6, volant\n',
+ T:{pts:[[60,120],[380,120],[560,220],[560,380],[740,480],[940,480]],w:130,smooth:10,maxT:30},
+ hints:["Lance une fois : la voiture arrive, mais secoue trop. Essaie d'abord de corriger seulement la position : <code>volant = -capteurs[\"position\"] / 50</code>. Que se passe-t-il ?","La voiture zigzague puis sort de la route : il manque la correction d'orientation. Ajoute <code>- capteurs[\"angle\"] / 30</code>.","<code>volant = -capteurs[\"position\"] / 50 - capteurs[\"angle\"] / 30</code>. Tu peux encore baisser le score en changeant les nombres (60 et 40, par exemple)."],
+ debrief:"Tu as écrit un <strong>régulateur à deux termes</strong> : l'un corrige l'erreur de position, l'autre anticipe grâce à l'orientation. C'est pour ça que ta voiture ne zigzague plus. Tu vas réutiliser cette formule pour changer de voie au niveau 4."},
+{id:"tours",t:"Compter ses tours",pts:150,concept:"La mémoire : global et compteur",
+ learn:`<p>Nouvelle mission : faire <strong>exactement 2 tours</strong> de circuit, puis s'arrêter juste après la ligne d'arrivée. Un nouveau capteur t'aide : <code>capteurs["ligne"]</code> vaut <code>True</code> quand la voiture roule sur la ligne, et <code>False</code> sinon.</p>
+ <p>Piège : la voiture met plusieurs appels à traverser la ligne (elle a une certaine longueur). Si tu ajoutes 1 à chaque fois que <code>ligne</code> est vrai, tu vas compter 3 ou 4 tours d'un coup !</p>
+ <p>Pour compter, ta fonction doit <strong>se souvenir</strong> d'un appel à l'autre. Or, à chaque appel, elle oublie tout ! La solution : créer les variables <strong>en dehors</strong> de la fonction, et écrire <code>global</code> au début de la fonction pour avoir le droit de les modifier.</p>
+ <pre class="ex">tours = <span class="nb">0</span>                <span class="cm"># créée UNE fois, au démarrage</span>
+
+<span class="kw">def</span> conduire(capteurs):
+    <span class="kw">global</span> tours        <span class="cm"># « je vais modifier la variable du dehors »</span>
+    ...</pre>
+ <p>La solution des pros : compter seulement le <strong>moment où ça change</strong>, quand <code>ligne</code> passe de <code>False</code> à <code>True</code>. Pour ça, il faut se souvenir de la valeur précédente :</p>
+ <pre class="ex"><span class="kw">if</span> capteurs[<span class="st">"ligne"</span>] <span class="kw">and not</span> avant:
+    tours = tours + <span class="nb">1</span>       <span class="cm"># je viens d'arriver sur la ligne</span>
+avant = capteurs[<span class="st">"ligne"</span>]    <span class="cm"># je retiens pour la prochaine fois</span></pre>
+ <p>Ce principe s'appelle la <strong>détection de front</strong> : on ne réagit pas à un état, mais à un changement d'état.</p>`,
+ real:"Ton clavier fait exactement ça : si tu maintiens une touche, l'ordinateur ne tape pas mille lettres à la seconde, car il détecte le moment où la touche s'enfonce. Les compteurs de tours des circuits automobiles aussi.",
+ goal:"Fais 2 tours complets, puis arrête-toi juste après la ligne (à moins de 150).",
+ starter:'tours = 0\navant = False\n\ndef conduire(capteurs):\n    global tours, avant\n    volant = (capteurs["droite"] - capteurs["gauche"]) / 100\n    # capteurs["ligne"] vaut True quand la voiture est sur la ligne d\'arrivée\n    return 0.5, volant\n',
+ T:{pts:LOOP,w:100,closed:true,start:60,lineS:40,goal:"stopline",n:2,maxT:60},
+ hints:["Il faut deux choses : compter les passages sur la ligne, et s'arrêter quand le compteur atteint 2.","Pour compter : <code>if capteurs[\"ligne\"] and not avant: tours = tours + 1</code> puis, en dehors du if, <code>avant = capteurs[\"ligne\"]</code>.","Pour s'arrêter : <code>if tours &gt;= 2: return 0, volant</code> juste avant le <code>return 0.5, volant</code>. Tu peux ajouter <code>print(tours)</code> pour voir le compteur."],
+ debrief:"Tu as combiné une mémoire (le compteur) et une détection de front (le passage de False à True). C'est un grand classique de la programmation des machines : boutons, capteurs de porte, compte-tours, tout fonctionne comme ça."},
+{id:"labyrinthe",t:"Sortir du labyrinthe",pts:200,concept:"Un algorithme célèbre : la main droite",
+ learn:`<p>Ta voiture est lâchée dans un labyrinthe avec des impasses. Elle n'a pas de carte. Comment trouver la sortie ?</p>
+ <p>Il existe un algorithme très ancien : <strong>la règle de la main droite</strong>. Si tu marches dans un labyrinthe en gardant toujours la main droite contre le mur, tu finis par trouver la sortie (dans un labyrinthe dont les murs sont tous reliés). Tu entres dans les impasses, mais tu en ressors toujours.</p>
+ <p>Traduit pour ta voiture :</p>
+ <ul><li><strong>garder le mur de droite à distance constante</strong> : si le mur de droite s'éloigne, on tourne à droite ;</li><li>du coup, quand une <strong>ouverture apparaît à droite</strong>, la voiture la prend automatiquement ;</li><li>si un mur bloque <strong>devant</strong>, on tourne à gauche.</li></ul>
+ <pre class="ex"><span class="kw">if</span> capteurs[<span class="st">"devant"</span>] &lt; <span class="nb">50</span>:
+    <span class="kw">return</span> <span class="nb">0.2</span>, <span class="nb">-1</span>                          <span class="cm"># mur devant : à gauche toute</span>
+volant = (capteurs[<span class="st">"droite"</span>] - <span class="nb">45</span>) / <span class="nb">30</span>   <span class="cm"># garder le mur droit à 45</span></pre>
+ <p>Ici, ce n'est pas un réglage qui compte : c'est l'<strong>idée</strong>. Une règle simple, répétée sans fin, qui résout un problème qui semble compliqué.</p>`,
+ real:"Les robots qui explorent des grottes, des canalisations ou des bâtiments effondrés utilisent des algorithmes de ce genre. Et des concours de micro-souris robots existent depuis les années 1970 : des petits robots doivent trouver le centre d'un labyrinthe le plus vite possible.",
+ goal:"Atteins le drapeau à damier de la sortie, sans toucher les murs.",
+ starter:'def conduire(capteurs):\n    # règle de la main droite :\n    # 1. un mur devant ? tourne à gauche\n    # 2. sinon, garde le mur de droite à distance constante\n    return 0.4, 0\n',
+ T:{pts:[[70,90],[500,90],[500,300],[300,300],[300,510],[930,510]],paths:[[[500,90],[900,90]],[[500,300],[760,300],[760,215]],[[300,300],[120,300],[120,395]]],w:90,goal:"zone",zone:[925,510,36],maxT:70},
+ hints:["Commence par la règle 1 : <code>if capteurs[\"devant\"] &lt; 50: return 0.2, -1</code>","Puis la règle 2, pour coller au mur de droite : <code>volant = (capteurs[\"droite\"] - 45) / 30</code> et <code>return 0.4, volant</code>.","Si la voiture frotte, essaie de changer le 50 en 60, ou la vitesse en 0.5. Regarde-la entrer dans l'impasse de gauche… et en ressortir toute seule !"],
+ debrief:"Ta voiture a trouvé la sortie sans carte, avec deux règles. Tu as vu qu'elle explore une impasse puis en ressort : l'algorithme n'est pas le plus rapide, mais il est <strong>garanti</strong> de réussir. En informatique, on cherche souvent ce compromis entre simplicité, rapidité et certitude."},
+{id:"depasser",t:"Doubler une voiture lente",pts:200,concept:"Une machine à états",
+ learn:`<p>Une voiture lente roule devant toi sur une route à deux voies. Pour arriver à temps, il faut la doubler : <strong>se déporter à gauche, la dépasser, puis se rabattre à droite</strong>.</p>
+ <p>Ta voiture doit donc changer de comportement selon l'étape où elle en est. On appelle ça une <strong>machine à états</strong> : une variable retient l'étape en cours, et chaque étape a ses propres règles et sa condition de passage à la suivante.</p>
+ <pre class="ex">etat = <span class="st">"suivre"</span>
+
+<span class="kw">def</span> conduire(capteurs):
+    <span class="kw">global</span> etat
+    <span class="kw">if</span> etat == <span class="st">"suivre"</span>:
+        <span class="kw">if</span> capteurs[<span class="st">"devant"</span>] &lt; <span class="nb">160</span>:
+            etat = <span class="st">"doubler"</span>      <span class="cm"># on passe à l'étape suivante</span>
+        ...
+    <span class="kw">elif</span> etat == <span class="st">"doubler"</span>:
+        ...</pre>
+ <p>Pour rester dans une voie, on reprend la formule du niveau 1, mais en visant une position décalée : <strong>+40</strong> pour le milieu de la voie de droite, <strong>-40</strong> pour la voie de gauche.</p>
+ <pre class="ex">volant = (cible - capteurs[<span class="st">"position"</span>]) / <span class="nb">50</span> - capteurs[<span class="st">"angle"</span>] / <span class="nb">30</span></pre>
+ <p>Pour savoir quand se rabattre, le plus simple est de <strong>compter le temps</strong> passé à doubler : 30 appels = 1 seconde.</p>`,
+ real:"Les ingénieurs dessinent les comportements des voitures autonomes avec des machines à états : « suivre la voie », « changer de voie », « s'arrêter au feu », « laisser passer un piéton ». Chaque transition est vérifiée avec soin, car c'est là que se cachent les situations dangereuses.",
+ goal:"Arrive en moins de 8 secondes, sans toucher l'autre voiture, et rabattu sur la voie de droite.",
+ starter:'etat = "suivre"\ncompteur = 0\n\ndef voie(capteurs, cible):\n    # volant pour rejoindre une voie : +40 = droite, -40 = gauche\n    return (cible - capteurs["position"]) / 50 - capteurs["angle"] / 30\n\ndef conduire(capteurs):\n    global etat, compteur\n    if etat == "suivre":\n        vitesse = (capteurs["devant"] - 60) / 150\n        return vitesse, voie(capteurs, 40)\n    return 0, 0\n',
+ T:{pts:[[50,300],[950,300]],w:170,lanes:true,start:40,startOff:40,lead:{s0:260,off:40,plan:[[60,70]]},rightLane:true,limit:8,maxT:20},
+ hints:["Il faut trois états : <code>\"suivre\"</code>, <code>\"doubler\"</code> et <code>\"rabattre\"</code>. Dans <code>\"suivre\"</code>, passe à <code>\"doubler\"</code> quand <code>capteurs[\"devant\"] &lt; 160</code>.","Dans <code>\"doubler\"</code> : vise la voie de gauche, <code>return 1, voie(capteurs, -40)</code>, et augmente <code>compteur</code> de 1 à chaque appel. Quand il dépasse 45, passe à <code>\"rabattre\"</code>.","Dans <code>\"rabattre\"</code> : <code>return 1, voie(capteurs, 40)</code>. Si tu touches l'autre voiture en te rabattant, attends plus longtemps (60 au lieu de 45)."],
+ debrief:"Tu as programmé une vraie <strong>machine à états</strong> : trois comportements différents, et des règles claires pour passer de l'un à l'autre. C'est une des façons les plus utilisées d'organiser le comportement d'un robot, d'un personnage de jeu vidéo ou d'un distributeur de billets."},
+{id:"grandprix",t:"Le Grand Prix",pts:250,concept:"Tout combiner",
+ learn:`<p>Le défi final : <strong>2 tours de circuit</strong>, avec des cônes sur la piste, en un temps limite. Il faut tout combiner :</p>
+ <ul><li>suivre la route (centrage avec les côtés) ;</li><li>esquiver les cônes (capteurs diagonaux) ;</li><li>aller vite dans les lignes droites et ralentir dans les virages ;</li><li>et, si tu veux, lisser ton volant pour ne pas zigzaguer.</li></ul>
+ <p>Avec autant de choses, ton code devient long. Les développeurs le rangent en <strong>petites fonctions</strong>, chacune avec un rôle précis :</p>
+ <pre class="ex"><span class="kw">def</span> centrage(c):
+    <span class="kw">return</span> (c[<span class="st">"droite"</span>] - c[<span class="st">"gauche"</span>]) / <span class="nb">100</span>
+
+<span class="kw">def</span> esquive(c):
+    <span class="kw">return</span> (c[<span class="st">"avant_droite"</span>] - c[<span class="st">"avant_gauche"</span>]) / <span class="nb">100</span>
+
+<span class="kw">def</span> conduire(capteurs):
+    volant = centrage(capteurs) + esquive(capteurs)
+    ...</pre>
+ <p>C'est plus facile à lire, à tester et à régler : chaque fonction ne s'occupe que d'une chose.</p>`,
+ real:"Le code d'une vraie voiture autonome contient des millions de lignes, découpées en milliers de modules : perception, prédiction, planification, contrôle. Des équipes entières travaillent chacune sur un module.",
+ goal:"Boucle 2 tours en moins de 36 secondes, sans toucher un cône ni un bord.",
+ starter:'def centrage(c):\n    return (c["droite"] - c["gauche"]) / 100\n\ndef esquive(c):\n    return 0   # à toi : utilise les capteurs diagonaux\n\ndef conduire(capteurs):\n    volant = centrage(capteurs) + esquive(capteurs)\n    vitesse = 0.5   # à toi : plus vite quand la route est dégagée\n    return vitesse, volant\n',
+ T:{pts:LOOP,w:110,closed:true,start:40,lineS:40,goal:"lap",laps:2,limit:36,obstacles:[[430,128,15],[650,172,15],[720,428,15],[230,472,15]],maxT:80},
+ hints:["Commence par la fonction <code>esquive</code> : <code>return (c[\"avant_droite\"] - c[\"avant_gauche\"]) / 100</code>. Lance pour vérifier que la voiture évite les cônes, même lentement.","Ensuite la vitesse : <code>vitesse = 1 if capteurs[\"devant\"] &gt; 200 else 0.5</code> (c'est un if écrit sur une seule ligne).","Si la voiture touche un cône en allant vite, augmente l'effet de l'esquive (diviser par 70 au lieu de 100). Pour gagner du temps, essaie un seuil de 150 au lieu de 200."],
+ debrief:"Tu as écrit un vrai pilote complet, organisé en fonctions, qui combine perception, décision et réglages. C'est exactement la démarche des ingénieurs en robotique : découper, tester chaque morceau, puis assembler. Bravo, pilote !"}
+];
+
+
+/* ======================================================================
+   PROGRESSION ET AFFICHAGE
+   ====================================================================== */
+let S={name:"",done:[],hints:{},code:{},cur:0};
+try{const v=JSON.parse(localStorage.getItem("autopilote2-v1")||"null");if(v&&Array.isArray(v.done))S=Object.assign(S,v)}catch(e){}
+const save=()=>{try{localStorage.setItem("autopilote2-v1",JSON.stringify(S))}catch(e){}};
+const unlocked=i=>i===0||S.done.includes(L[i-1].id)||S.done.includes(L[i].id);
+function drawNav(){
+  $("#nav").innerHTML=L.map((l,i)=>`<button class="lv ${S.done.includes(l.id)?"done":""}" data-i="${i}" ${unlocked(i)?"":"disabled"} aria-current="${i===S.cur}"><b>${S.done.includes(l.id)?"✓":unlocked(i)?i+1:"🔒"}</b><strong>${l.t}</strong><small>${l.concept}</small></button>`).join("")+
+   (S.done.length===L.length?`<button class="lv done" data-i="end" aria-current="${S.cur==="end"}"><b>★</b><strong>Grand Prix</strong><small>Tous les niveaux</small></button>`:"");
+  $("#score").textContent=L.filter(l=>S.done.includes(l.id)).reduce((a,l)=>a+l.pts,0);$("#count").textContent=`${S.done.length} / ${L.length} niveaux`;
+}
+let anim=null,frames=null,fi=0,curT=null,playing=false,last=0,speedMul=1;
+function show(i){
+  S.cur=i;save();drawNav();cancelAnimationFrame(anim);frames=null;
+  if(i==="end"){const sc=L.reduce((a,l)=>a+l.pts,0);$("#main").innerHTML=`<div class="card cert"><span class="kicker">Centre d'essais</span><h2>Champion du Grand Prix !</h2><p>Ta voiture se souvient, compte, sort d'un labyrinthe, double en toute sécurité et boucle le Grand Prix. Tu programmes maintenant comme un vrai ingénieur en robotique.</p><div class="c"><h3>Certificat d'ingénieur·e expert·e en conduite autonome</h3><p>décerné à <strong>${esc(S.name||"un ingénieur anonyme")}</strong></p><p style="font-family:JetBrains Mono,monospace">${sc} points</p><p style="color:var(--mute);font-size:14px">${new Date().toLocaleDateString("fr-BE")} · Montre cet écran à ton prof</p></div></div>`;scrollTo(0,0);return}
+  const l=L[i],n=S.hints[l.id]||0;curT=l.T;
+  $("#main").innerHTML=`<div class="card"><span class="kicker">Partie 2 · niveau ${i+1} sur ${L.length} · ${l.concept}</span><h2 class="ttl">${l.t}</h2><div class="learn">${l.learn}<div class="real"><b>Dans la vraie vie :</b> ${l.real}</div></div></div>
+   <div class="card"><div class="exhead"><h2>L'exercice</h2><span class="kicker">${l.pts} points</span></div><div class="goal"><strong>Objectif :</strong> ${l.goal}</div>
+   <div class="work"><div><div class="edwrap"><div class="edbar"><span>pilote.py</span><div class="btns"><button class="b go" id="run" data-needpy ${ready?"":"disabled"}>▶ Lancer la voiture</button><button class="b dark" id="restore">Code de départ</button></div></div><div class="ed"><pre class="gut" id="gut" aria-hidden="true"></pre><textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code Python du pilote"></textarea></div></div>
+     <div class="console" id="console"><span class="dim">Écris ton code, puis clique sur ▶ Lancer la voiture. Tu peux utiliser print() pour afficher des valeurs.</span></div></div>
+   <div><div class="track"><canvas id="cv" width="1000" height="600"></canvas><div class="banner" id="banner"></div></div>
+     <div class="playrow"><button class="b dark" id="play" disabled>⏸</button><input type="range" id="scrub" min="0" max="0" value="0" aria-label="Avancer dans le rejeu" disabled><select class="b dark" id="spd" aria-label="Vitesse du rejeu"><option value="1">×1</option><option value="2">×2</option><option value="0.5">×0,5</option></select></div>
+     <div class="dash" id="dash"></div></div></div>
+   <div class="btns" style="margin-top:14px"><button class="b" id="hint" ${n>=l.hints.length?"disabled":""}>${n>=l.hints.length?"Plus d'indice":`Indice (${n}/${l.hints.length})`}</button></div><div class="hints">${l.hints.slice(0,n).map((h,k)=>`<div><b>Indice ${k+1}.</b> ${h}</div>`).join("")}</div></div>
+   <div id="deb">${S.done.includes(l.id)?debrief(i):""}</div>`;
+  $("#hint").onclick=()=>{S.hints[l.id]=Math.min(l.hints.length,n+1);save();const y=scrollY;show(i);scrollTo(0,y)};
+  setupEditor(l,i);drawTrack(null);drawDash(null);
+  $("#play").onclick=()=>{if(!frames)return;if(fi>=frames.length-1)fi=0;playing=!playing;$("#play").textContent=playing?"⏸":"▶";if(playing){last=performance.now();loop()}};
+  $("#scrub").oninput=e=>{fi=+e.target.value;playing=false;$("#play").textContent="▶";render()};
+  $("#spd").onchange=e=>speedMul=+e.target.value;
+  scrollTo(0,0);
+}
+function debrief(i){const last=i===L.length-1;return`<div class="deb"><h3>Test réussi · ce que tu viens d'apprendre</h3><p>${L[i].debrief}</p><div class="btns" style="margin-top:12px"><button class="b go" data-next="${last?"end":i+1}">${last?"Voir mon certificat":"Niveau suivant →"}</button></div></div>`}
+
+/* ---------- éditeur ---------- */
+function setupEditor(l,i){
+  const ta=$("#code"),gut=$("#gut");ta.value=S.code[l.id]??l.starter;
+  const sync=()=>{const n=ta.value.split("\n").length;gut.textContent=Array.from({length:n},(_,k)=>k+1).join("\n");ta.style.height="auto";ta.style.height=ta.scrollHeight+"px";S.code[l.id]=ta.value;save()};
+  sync();ta.addEventListener("input",sync);
+  ta.addEventListener("keydown",e=>{
+    if(e.key==="Tab"){e.preventDefault();const s=ta.selectionStart;if(e.shiftKey){const ls=ta.value.lastIndexOf("\n",s-1)+1;if(ta.value.slice(ls,ls+4)==="    "){ta.value=ta.value.slice(0,ls)+ta.value.slice(ls+4);ta.selectionStart=ta.selectionEnd=Math.max(ls,s-4)}}else ta.setRangeText("    ",s,ta.selectionEnd,"end");sync()}
+    if(e.key==="Enter"){e.preventDefault();const s=ta.selectionStart,ls=ta.value.lastIndexOf("\n",s-1)+1,line=ta.value.slice(ls,s);let ind=line.match(/^ */)[0];if(/:\s*$/.test(line))ind+="    ";ta.setRangeText("\n"+ind,s,ta.selectionEnd,"end");sync()}});
+  $("#restore").onclick=()=>{ta.value=l.starter;sync()};
+  $("#run").onclick=async()=>{
+    $("#run").disabled=true;$("#banner").className="banner";$("#banner").textContent="Simulation en cours…";
+    const r=await simulate(ta.value,l.T);$("#run").disabled=!ready;
+    showConsole(r);
+    if(r.frames&&r.frames.length){frames=r.frames;fi=0;playing=true;$("#play").disabled=false;$("#play").textContent="⏸";const sc=$("#scrub");sc.disabled=false;sc.max=frames.length-1;sc.value=0;$("#banner").textContent="";
+      const o=r.outcome;last=performance.now();loop(()=>{if(o){const b=$("#banner");b.className="banner "+(o.ok?"ok":"ko");b.textContent=(o.ok?"✓ ":"✗ ")+o.msg;if(o.ok)win(l,i)}});
+      if(!o){$("#banner").className="banner ko";$("#banner").textContent="✗ Le programme s'est arrêté sur une erreur (voir la console)."}}
+    else{$("#banner").className="banner ko";$("#banner").textContent=r.notready?"Python n'est pas encore prêt, patiente un peu.":r.timeout?"✗ Ton code ne répond plus (boucle infinie ?).":"✗ Le programme s'est arrêté sur une erreur (voir la console).";drawTrack(null)}
+  };
+}
+function win(l,i){if(!S.done.includes(l.id)){S.done.push(l.id);save();drawNav()}if(!$("#deb .deb")){$("#deb").innerHTML=debrief(i)}}
+const ERR={SyntaxError:"Erreur de syntaxe : vérifie les deux-points en fin de ligne (if, def, else…), les parenthèses et les guillemets.",IndentationError:"Erreur d'indentation : après une ligne qui finit par « : », les lignes en dessous doivent être décalées de 4 espaces.",NameError:"Nom inconnu : faute de frappe ? Variable pas encore créée ? Guillemets oubliés autour d'un texte ?",TypeError:"Mauvais type : tu mélanges des choses incompatibles (texte et nombre, par exemple).",KeyError:"Clé inconnue : ce nom de capteur n'existe pas. Les capteurs s'appellent \"devant\", \"avant_gauche\", \"avant_droite\", \"gauche\", \"droite\", \"vitesse\", \"feu\", \"ligne\", \"position\" et \"angle\".",UnboundLocalError:"Variable utilisée avant d'être définie dans la fonction : pour modifier une variable créée en dehors de conduire, écris global nom_de_la_variable au début de la fonction.",ZeroDivisionError:"Division par zéro : impossible, même pour un ordinateur."};
+function showConsole(r){
+  const el=$("#console");
+  if(r.notready){el.innerHTML=`<span class="help">Python se charge encore, patiente quelques secondes.</span>`;return}
+  if(r.timeout){el.innerHTML=`<span class="err">Ton code ne répond plus après 8 secondes.</span>\n<span class="help">Une boucle while qui ne s'arrête jamais ? Dans ce simulateur, pas besoin de boucle : la fonction conduire est déjà appelée en boucle. Python redémarre…</span>`;return}
+  let h=r.out&&r.out.length?esc(r.out.join("\n"))+(r.lines>200?`\n<span class="dim">… (${r.lines} lignes affichées au total, seules les 200 premières sont montrées)</span>`:""):"";
+  if(r.error){
+    if(r.error==="NoFunc")h+=(h?"\n":"")+`<span class="err">La fonction conduire est introuvable.</span>\n<span class="help">Ton code doit contenir une fonction qui commence par : def conduire(capteurs):</span>`;
+    else if(r.error==="BadReturn")h+=(h?"\n":"")+`<span class="err">conduire doit renvoyer deux nombres : vitesse, volant</span>\n<span class="help">Exemple : return 1, 0. As-tu oublié le return, ou une des deux valeurs ? Vérifie que chaque chemin (if, else) se termine par un return.</span>`;
+    else{const lines=r.error.trim().split("\n"),lastL=lines.at(-1),lm=[...r.error.matchAll(/File "<exec>", line (\d+)/g)].at(-1),type=(lastL.match(/^(\w+Error)/)||[])[1];
+      h+=(h?"\n":"")+`<span class="err">${lm?`Erreur à la ligne ${lm[1]} :\n`:""}${esc(lastL)}</span>`+(type&&ERR[type]?`\n\n<span class="help">${ERR[type]}</span>`:"")}
+  }
+  el.innerHTML=h||`<span class="dim">Simulation terminée. (Rien n'a été affiché avec print.)</span>`;
+}
+
+/* ---------- dessin de la piste et rejeu ---------- */
+const cv=()=>$("#cv");
+const ANGS=[0,-Math.PI/4,Math.PI/4,-Math.PI/2,Math.PI/2];
+function pathOf(g,T){g.beginPath();[T.pts,...(T.paths||[])].forEach((pts,j)=>pts.forEach((p,k)=>k?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1])));if(T.closed)g.closePath()}
+function drawTrack(f){
+  const c=cv();if(!c)return;const g=c.getContext("2d"),T=curT;
+  g.fillStyle="#2f6b45";g.fillRect(0,0,1000,600);g.fillStyle="rgba(255,255,255,.04)";for(let y=0;y<600;y+=30)g.fillRect(0,y,1000,15);
+  g.lineJoin="round";g.lineCap="round";
+  pathOf(g,T);g.strokeStyle="#f2f2ef";g.lineWidth=T.w+8;g.stroke();
+  pathOf(g,T);g.strokeStyle="#3a3e45";g.lineWidth=T.w;g.stroke();
+  if(T.lanes){pathOf(g,T);g.setLineDash([22,14]);g.strokeStyle="rgba(255,255,255,.75)";g.lineWidth=3;g.stroke();g.setLineDash([])}else{pathOf(g,T);g.setLineDash([16,18]);g.strokeStyle="rgba(255,255,255,.35)";g.lineWidth=2;g.stroke();g.setLineDash([])}
+  const P=T.pts,ang=(a,b)=>Math.atan2(b[1]-a[1],b[0]-a[0]);
+  if(T.zone){const [zx,zy,zr]=T.zone;g.save();g.beginPath();g.arc(zx,zy,zr,0,7);g.clip();for(let i=-3;i<4;i++)for(let j=-3;j<4;j++){g.fillStyle=(i+j)%2?"#111":"#fff";g.fillRect(zx+i*12,zy+j*12,12,12)}g.restore();g.strokeStyle="#ffc43d";g.lineWidth=3;g.beginPath();g.arc(zx,zy,zr,0,7);g.stroke()}
+  if(!T.closed&&T.goal!=="stop"&&!T.zone){const e=P.at(-1),a=ang(P.at(-2),e);g.save();g.translate(e[0],e[1]);g.rotate(a);for(let k=0;k<8;k++)for(let j=0;j<2;j++){g.fillStyle=(k+j)%2?"#111":"#fff";g.fillRect(-26+j*8,-T.w/2+k*T.w/8,8,T.w/8)}g.restore()}
+  if(T.goal==="stop"){const e=P.at(-1);g.fillStyle="#8b2d22";g.fillRect(e[0]+T.w/2-6,e[1]-T.w/2-10,22,T.w+20);g.fillStyle="#c9473a";for(let k=0;k<5;k++)g.fillRect(e[0]+T.w/2-6,e[1]-T.w/2-10+k*28,22,12)}
+  if(T.closed){const a=ang(P[0],P[1]),ls=T.lineS!==undefined?T.lineS:40,sx=P[0][0]+Math.cos(a)*ls,sy=P[0][1]+Math.sin(a)*ls;g.save();g.translate(sx,sy);g.rotate(a);for(let k=0;k<8;k++)for(let j=0;j<2;j++){g.fillStyle=(k+j)%2?"#111":"#fff";g.fillRect(-8+j*8,-T.w/2+k*T.w/8,8,T.w/8)}g.restore()}
+  if(T.light){const x=P[0][0]+T.light.s,y=P[0][1];g.fillStyle="#fff";g.fillRect(x-3,y-T.w/2,6,T.w);const red=f?f[15]<T.light.red:true;g.fillStyle="#1d1f22";g.fillRect(x-14,y-T.w/2-58,28,52);g.fillStyle=red?"#ff3b30":"#4a1512";g.beginPath();g.arc(x,y-T.w/2-44,9,0,7);g.fill();g.fillStyle=red?"#123a1c":"#34c759";g.beginPath();g.arc(x,y-T.w/2-20,9,0,7);g.fill()}
+  for(const [ox,oy,r] of T.obstacles||[]){g.fillStyle="#ff7a00";g.beginPath();g.moveTo(ox,oy-r-4);g.lineTo(ox+r,oy+r);g.lineTo(ox-r,oy+r);g.closePath();g.fill();g.fillStyle="#fff";g.fillRect(ox-r*0.55,oy,r*1.1,5);g.strokeStyle="rgba(255,122,0,.5)";g.beginPath();g.arc(ox,oy,r,0,7);g.stroke()}
+  if(f){
+    if(f[12]!==null){carShape(g,f[12],f[13],f[14],"#5b8def")}
+    const vals=[f[4],f[5],f[6],f[7],f[8]];
+    vals.forEach((d,k)=>{const a=f[2]+ANGS[k],ex=f[0]+Math.cos(a)*d,ey=f[1]+Math.sin(a)*d;g.strokeStyle=d<60?"#ff5a4f":"#4fd1ff";g.lineWidth=2;g.beginPath();g.moveTo(f[0],f[1]);g.lineTo(ex,ey);g.stroke();g.fillStyle=g.strokeStyle;g.beginPath();g.arc(ex,ey,3.5,0,7);g.fill()});
+    carShape(g,f[0],f[1],f[2],"#ffc43d");
+  } else {const a=ang(P[0],P[1]),s=T.start||20,o=T.startOff||0;carShape(g,P[0][0]+Math.cos(a)*s-Math.sin(a)*o,P[0][1]+Math.sin(a)*s+Math.cos(a)*o,a,"#ffc43d");if(T.lead){const s2=T.lead.s0,o2=T.lead.off||0;carShape(g,P[0][0]+Math.cos(a)*s2-Math.sin(a)*o2,P[0][1]+Math.sin(a)*s2+Math.cos(a)*o2,a,"#5b8def")}}
+}
+function carShape(g,x,y,a,col){g.save();g.translate(x,y);g.rotate(a);g.fillStyle="rgba(0,0,0,.3)";g.fillRect(-12,-6,26,15);g.fillStyle=col;g.fillRect(-13,-8,26,16);g.fillStyle="#24282e";g.fillRect(2,-6,7,12);g.fillStyle="#111";g.fillRect(-11,-10,7,3);g.fillRect(-11,7,7,3);g.fillRect(5,-10,7,3);g.fillRect(5,7,7,3);g.restore()}
+function drawDash(f){
+  const d=$("#dash");if(!d)return;const v=f?[["devant",f[4]],["avant_gauche",f[5]],["avant_droite",f[6]],["gauche",f[7]],["droite",f[8]],["ligne",f[16]?"True":"False"],["→ vitesse",f[9].toFixed(2)],["→ volant",f[10].toFixed(2)]]:[["devant","–"],["avant_gauche","–"],["avant_droite","–"],["gauche","–"],["droite","–"],["ligne","–"],["→ vitesse","–"],["→ volant","–"]];
+  d.innerHTML=v.map(([k,x])=>`<div><span>${k}</span><b>${x}</b></div>`).join("")+(f?`<div style="grid-column:1/-1"><span>temps</span><b>${f[15].toFixed(1)} s</b></div>`:"");
+}
+function render(){if(!frames)return;const f=frames[Math.min(Math.floor(fi),frames.length-1)];drawTrack(f);drawDash(f);const sc=$("#scrub");if(sc)sc.value=fi}
+let onEnd=null;
+function loop(cb){if(cb)onEnd=cb;cancelAnimationFrame(anim);
+  const step=now=>{if(!playing||!frames)return;const dt=(now-last)/1000;last=now;fi+=dt*30*speedMul;if(fi>=frames.length-1){fi=frames.length-1;playing=false;$("#play").textContent="▶";render();if(onEnd){const c=onEnd;onEnd=null;c()}return}render();anim=requestAnimationFrame(step)};
+  render();anim=requestAnimationFrame(step)}
+
+document.addEventListener("click",e=>{const t=e.target.closest("[data-i]");if(t&&!t.disabled){show(t.dataset.i==="end"?"end":+t.dataset.i);return}
+  const n=e.target.closest("[data-next]");if(n)show(n.dataset.next==="end"?"end":+n.dataset.next)});
+$("#name").value=S.name;$("#name").addEventListener("input",e=>{S.name=e.target.value;save()});
+$("#reset").onclick=()=>{S={name:S.name,done:[],hints:{},code:{},cur:0};save();show(0)};
+boot();
+show(S.cur==="end"&&S.done.length===L.length?"end":(typeof S.cur==="number"&&S.cur<L.length&&unlocked(S.cur)?S.cur:0));
+}
+</script>
+</body>
+</html>
